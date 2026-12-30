@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const SAVE_KEY = 'neon-metro-runner-v1';
 const defaultSave = () => ({
   best: 0, bank: 0, outfit: 'classic', owned: ['classic'],
-  settings: { music: 0.55, sfx: 0.8, quality: 'high', shake: true },
+  settings: { music: 0.55, sfx: 0.8, quality: 'auto', shake: true },
   missionsClaimed: [], achievements: [], lastDaily: '',
   stats: { coins: 0, distance: 0, jumps: 0, nearMiss: 0, powerups: 0, runs: 0, slides: 0 },
   tutorialDone: false,
@@ -115,7 +115,7 @@ function makeTex(w, h, draw, rx, ry) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx || 1, ry || 1);
-  t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 function speckle(g, w, h, n, colors, sMin, sMax) {
@@ -129,14 +129,14 @@ function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 
 const TEX = {};
 function buildTextures() {
-  TEX.ballast = makeTex(512, 512, (g, w, h) => {
+  TEX.ballast = makeTex(256, 256, (g, w, h) => {
     g.fillStyle = '#3a3f4a'; g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 2600, ['#565d6b', '#2c3038', '#6b7280', '#454b57', '#7a7f8a'], 3, 11);
+    speckle(g, w, h, 1100, ['#565d6b', '#2c3038', '#6b7280', '#454b57', '#7a7f8a'], 3, 11);
     speckle(g, w, h, 300, ['rgba(0,0,0,.35)'], 6, 18);
   }, 6, 10);
-  TEX.concrete = makeTex(512, 512, (g, w, h) => {
+  TEX.concrete = makeTex(256, 256, (g, w, h) => {
     g.fillStyle = '#8d929c'; g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 1600, ['#7c818b', '#9aa0aa', '#6f747f', '#a8adb6'], 1, 4);
+    speckle(g, w, h, 700, ['#7c818b', '#9aa0aa', '#6f747f', '#a8adb6'], 1, 4);
     g.strokeStyle = 'rgba(40,44,54,.55)'; g.lineWidth = 4;
     for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * w / 2, 0); g.lineTo(i * w / 2, h); g.stroke(); g.beginPath(); g.moveTo(0, i * h / 2); g.lineTo(w, i * h / 2); g.stroke(); }
     g.strokeStyle = 'rgba(50,54,64,.35)'; g.lineWidth = 1.5;
@@ -236,7 +236,7 @@ function buildTextures() {
     grime.addColorStop(0, 'rgba(25,28,36,0)'); grime.addColorStop(1, 'rgba(25,28,36,.6)');
     g.fillStyle = grime; g.fillRect(0, h - 60, w, 60);
   });
-  TEX.building = makeTex(512, 1024, (g, w, h) => {
+  TEX.building = makeTex(256, 512, (g, w, h) => {
     g.fillStyle = '#2a3040'; g.fillRect(0, 0, w, h);
     speckle(g, w, h, 900, ['#232936', '#333b4d', '#1d222e'], 2, 7);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 7; x++) {
@@ -285,7 +285,7 @@ function iconSprite(letter, color) {
 const canvas = $('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 const scene = new THREE.Scene();
@@ -308,7 +308,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 // Sky dome with vertical gradient (recoloured per district)
 const skyUniforms = { top: { value: new THREE.Color(0x2b4a8f) }, horizon: { value: new THREE.Color(0xf6a56b) } };
 const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(320, 24, 14),
+  new THREE.SphereGeometry(320, 18, 10),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -320,14 +320,14 @@ scene.add(sky);
 const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x4a4238, 0.85); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe3b3, 2.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
-sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -14;
-sun.shadow.camera.near = 1; sun.shadow.camera.far = 110;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
+sun.shadow.camera.top = 28; sun.shadow.camera.bottom = -12;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 75;
 sun.shadow.bias = -0.0006;
 scene.add(sun); scene.add(sun.target);
-// Two pooled headlight spotlights, assigned to the nearest oncoming trains.
-const headSpots = [0, 1].map(() => {
+// One pooled headlight spotlight for the nearest train (beams/glow do the rest — cheaper).
+const headSpots = [0].map(() => {
   const s = new THREE.SpotLight(0xfff1c4, 0, 60, 0.42, 0.55, 1.1);
   scene.add(s); scene.add(s.target); return s;
 });
@@ -360,15 +360,18 @@ function buildMaterials() {
     beam: new THREE.MeshBasicMaterial({ color: 0xffeeb8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
   };
 }
+const geoCache = new Map();
+function cachedGeo(key, make) { let v = geoCache.get(key); if (!v) { v = make(); geoCache.set(key, v); } return v; }
 function box(w, h, d, mat, x, y, z, shadow) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(cachedGeo('b' + w + ',' + h + ',' + d, () => new THREE.BoxGeometry(w, h, d)), mat);
   m.position.set(x || 0, y || 0, z || 0);
-  if (shadow !== false) { m.castShadow = true; m.receiveShadow = true; }
+  m.receiveShadow = true; if (shadow === true) m.castShadow = true;
   return m;
 }
 function cyl(rt, rb, h, mat, x, y, z, seg) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 14), mat);
-  m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; m.receiveShadow = true;
+  const s = seg || 10;
+  const m = new THREE.Mesh(cachedGeo('c' + rt + ',' + rb + ',' + h + ',' + s, () => new THREE.CylinderGeometry(rt, rb, h, s)), mat);
+  m.position.set(x || 0, y || 0, z || 0); m.receiveShadow = true;
   return m;
 }
 function glowSprite(color, scale, opacity) {
@@ -379,7 +382,7 @@ function glowSprite(color, scale, opacity) {
 
 /* ---------------- environment segments (recycled) ---------------- */
 const LANES = [-2.3, 0, 2.3];
-const SEG_LEN = 40, SEG_COUNT = 8;
+const SEG_LEN = 40, SEG_COUNT = 7;
 const segments = [];
 const lampGlows = [];
 const signalMats = [];
@@ -407,7 +410,7 @@ function buildSegment(index) {
     g.add(pole);
     const arm = box(1.1, 0.09, 0.09, MAT.darkSteel, side * 4.45, 5.05, lampZ);
     g.add(arm);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), MAT.lampOn);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), MAT.lampOn);
     bulb.position.set(side * 3.95, 4.95, lampZ); g.add(bulb);
     const glow = glowSprite(0xffe6b0, 3.2, 0.5);
     glow.position.copy(bulb.position); g.add(glow); lampGlows.push(glow);
@@ -419,7 +422,7 @@ function buildSegment(index) {
     }
     // puddles (wet reflections)
     for (let i = 0; i < 2; i++) {
-      const p = new THREE.Mesh(new THREE.CircleGeometry(rand(0.7, 1.5), 18), MAT.puddle);
+      const p = new THREE.Mesh(new THREE.CircleGeometry(rand(0.7, 1.5), 12), MAT.puddle);
       p.rotation.x = -Math.PI / 2;
       p.position.set(side * rand(3.4, 5.2), 0.015, rand(-18, 18));
       p.scale.y = rand(1.4, 2.4); p.receiveShadow = true; g.add(p);
@@ -467,58 +470,83 @@ function buildSegment(index) {
 }
 
 /* ---------------- runner character ---------------- */
+// Original hero "Chhotu Veer": teal kurta-style top, maroon bottom, headband + side tuft.
 const OUTFITS = [
-  { id: 'classic', name: 'Classic Cyan', price: 0, jacket: 0x0891b2, cap: 0xf472b6, shoes: 0xf8fafc, pants: 0x1e3a5f },
-  { id: 'sunset', name: 'Sunset Rush', price: 150, jacket: 0xea580c, cap: 0xfacc15, shoes: 0x111827, pants: 0x374151 },
-  { id: 'violet', name: 'Violet Volt', price: 300, jacket: 0x7c3aed, cap: 0x22d3ee, shoes: 0xf472b6, pants: 0x1f2937 },
-  { id: 'gold', name: 'Gold Champion', price: 600, jacket: 0xd97706, cap: 0x111827, shoes: 0xfbbf24, pants: 0x78350f },
+  { id: 'classic', name: 'Veer Teal', price: 0, jacket: 0x0d9488, cap: 0xdc2626, shoes: 0x92400e, pants: 0x7f1d2d },
+  { id: 'sunset', name: 'Cricket Blue', price: 150, jacket: 0x2563eb, cap: 0xfacc15, shoes: 0x78350f, pants: 0x1e3a5f },
+  { id: 'violet', name: 'Violet Volt', price: 300, jacket: 0x7c3aed, cap: 0x22d3ee, shoes: 0x92400e, pants: 0x312e81 },
+  { id: 'gold', name: 'Festival Green', price: 600, jacket: 0x16a34a, cap: 0xf59e0b, shoes: 0x78350f, pants: 0x713f12 },
   { id: 'mint', name: 'Mint Fresh', price: 450, jacket: 0x10b981, cap: 0xf8fafc, shoes: 0x065f46, pants: 0x134e4a },
 ];
 const runner = { group: new THREE.Group(), parts: {}, mats: {} };
+const officer = { group: new THREE.Group(), parts: {} };
+function limb(matTop, matBot, matEnd, upperLen, lowerLen, r) {
+  const joint = new THREE.Group();
+  joint.add(cyl(r, r * 0.85, upperLen, matTop, 0, -upperLen / 2, 0));
+  const mid = new THREE.Group(); mid.position.y = -upperLen; joint.add(mid);
+  mid.add(cyl(r * 0.8, r * 0.68, lowerLen, matBot, 0, -lowerLen / 2, 0));
+  return { joint, mid };
+}
 function buildRunner() {
+  // Chhotu Veer — original small, strong, cheerful desi kid hero.
   const g = runner.group;
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe8b08a, roughness: 0.65 });
-  runner.mats.jacket = new THREE.MeshStandardMaterial({ color: 0x0891b2, roughness: 0.55 });
-  runner.mats.cap = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.5 });
-  runner.mats.shoes = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
-  runner.mats.pants = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.75 });
-  const hair = new THREE.MeshStandardMaterial({ color: 0x2b2118, roughness: 0.85 });
-  const hips = new THREE.Group(); hips.position.y = 0.98; g.add(hips); runner.parts.hips = hips;
-  const torso = new THREE.Group(); torso.position.y = 0.08; hips.add(torso); runner.parts.torso = torso;
-  const chest = box(0.52, 0.62, 0.32, runner.mats.jacket, 0, 0.34, 0); torso.add(chest);
-  torso.add(box(0.54, 0.14, 0.34, runner.mats.cap, 0, 0.06, 0)); // waist band
-  torso.add(box(0.1, 0.5, 0.02, MAT.coneWhite, 0, 0.36, 0.17, false)); // zip stripe (front +z)
-  const pack = box(0.42, 0.52, 0.2, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }), 0, 0.36, -0.27);
-  torso.add(pack);
-  torso.add(box(0.3, 0.2, 0.06, runner.mats.cap, 0, 0.3, -0.39));
-  const headG = new THREE.Group(); headG.position.y = 0.78; torso.add(headG); runner.parts.head = headG;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 16), skin);
-  head.position.y = 0.14; head.castShadow = true; headG.add(head);
-  const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), runner.mats.cap);
-  capTop.position.y = 0.185; capTop.castShadow = true; headG.add(capTop);
-  const brim = box(0.34, 0.045, 0.3, runner.mats.cap, 0, 0.24, 0.3); headG.add(brim);
-  headG.add(box(0.3, 0.16, 0.08, hair, 0, 0.12, -0.19));
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc97e4e, roughness: 0.62 });
+  runner.mats.jacket = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.6 });   // teal kurta top
+  runner.mats.cap = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });     // headband
+  runner.mats.shoes = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });    // sandals
+  runner.mats.pants = new THREE.MeshStandardMaterial({ color: 0x7f1d2d, roughness: 0.75 });   // maroon bottom
+  const hair = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.85 });
+  const hips = new THREE.Group(); hips.position.y = 0.86; g.add(hips); runner.parts.hips = hips;
+  // maroon dhoti-style bottom (flared cone-ish cylinder)
+  const bottom = cyl(0.30, 0.42, 0.42, runner.mats.pants, 0, -0.12, 0, 12); hips.add(bottom);
+  const torso = new THREE.Group(); torso.position.y = 0.10; hips.add(torso); runner.parts.torso = torso;
+  const chest = cyl(0.30, 0.36, 0.58, runner.mats.jacket, 0, 0.30, 0, 12); chest.scale.z = 0.78; torso.add(chest); // round belly
+  torso.add(box(0.09, 0.44, 0.03, MAT.coneWhite, 0, 0.32, 0.26, false)); // kurta placket
+  torso.add(cyl(0.37, 0.37, 0.09, runner.mats.cap, 0, 0.03, 0, 12));     // waist sash
+  const headG = new THREE.Group(); headG.position.y = 0.72; torso.add(headG); runner.parts.head = headG;
+  const head = new THREE.Mesh(cachedGeo('head', () => new THREE.SphereGeometry(0.27, 16, 12)), skin);
+  head.position.y = 0.15; head.scale.set(1, 0.96, 0.94); headG.add(head);
+  // hair cap + side tuft (distinct from any existing character)
+  const hairCap = new THREE.Mesh(cachedGeo('haircap', () => new THREE.SphereGeometry(0.285, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48)), hair);
+  hairCap.position.y = 0.20; hairCap.rotation.x = -0.18; headG.add(hairCap);
+  const tuft = new THREE.Mesh(cachedGeo('tuft', () => new THREE.ConeGeometry(0.09, 0.30, 8)), hair);
+  tuft.position.set(0.20, 0.48, 0.02); tuft.rotation.z = -0.55; headG.add(tuft);
+  // red headband with knot
+  const band = cyl(0.285, 0.285, 0.11, runner.mats.cap, 0, 0.30, 0, 16); band.scale.z = 0.94; headG.add(band);
+  headG.add(box(0.10, 0.20, 0.04, runner.mats.cap, -0.29, 0.18, -0.05));
+  // big expressive eyes + brows + smile + cheeks
+  const eyeW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+  const eyeB = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.25 });
+  [-1, 1].forEach((s) => {
+    const ew = new THREE.Mesh(cachedGeo('eye', () => new THREE.SphereGeometry(0.062, 10, 8)), eyeW);
+    ew.position.set(s * 0.105, 0.17, 0.235); ew.scale.z = 0.55; headG.add(ew);
+    const eb = new THREE.Mesh(cachedGeo('pupil', () => new THREE.SphereGeometry(0.032, 8, 6)), eyeB);
+    eb.position.set(s * 0.105, 0.17, 0.285); headG.add(eb);
+    const brow = box(0.11, 0.025, 0.02, hair, s * 0.105, 0.27, 0.26, false); brow.rotation.z = s * -0.18; headG.add(brow);
+    const cheek = new THREE.Mesh(cachedGeo('cheek', () => new THREE.CircleGeometry(0.045, 10)),
+      new THREE.MeshBasicMaterial({ color: 0xf08a6b, transparent: true, opacity: 0.75 }));
+    cheek.position.set(s * 0.17, 0.05, 0.235); headG.add(cheek);
+  });
+  const smile = new THREE.Mesh(cachedGeo('smile', () => new THREE.TorusGeometry(0.075, 0.016, 6, 12, Math.PI)), eyeB);
+  smile.position.set(0, 0.045, 0.25); smile.rotation.z = Math.PI; headG.add(smile);
   const mkArm = (side) => {
-    const sh = new THREE.Group(); sh.position.set(side * 0.33, 0.58, 0); torso.add(sh);
-    sh.add(cyl(0.085, 0.075, 0.34, runner.mats.jacket, 0, -0.16, 0));
-    const el = new THREE.Group(); el.position.y = -0.33; sh.add(el);
-    el.add(cyl(0.065, 0.055, 0.3, skin, 0, -0.14, 0));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), skin);
-    hand.position.y = -0.32; hand.castShadow = true; el.add(hand);
-    return { sh, el };
+    const a = limb(runner.mats.jacket, skin, skin, 0.30, 0.28, 0.095);
+    a.joint.position.set(side * 0.34, 0.52, 0); torso.add(a.joint);
+    const hand = new THREE.Mesh(cachedGeo('hand', () => new THREE.SphereGeometry(0.085, 10, 8)), skin);
+    hand.position.y = -0.32; a.mid.add(hand);
+    return { sh: a.joint, el: a.mid };
   };
   const mkLeg = (side) => {
-    const hip = new THREE.Group(); hip.position.set(side * 0.15, -0.02, 0); hips.add(hip);
-    hip.add(cyl(0.11, 0.09, 0.44, runner.mats.pants, 0, -0.22, 0));
-    const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
-    knee.add(cyl(0.08, 0.065, 0.4, skin, 0, -0.2, 0));
-    const shoe = box(0.16, 0.11, 0.34, runner.mats.shoes, 0, -0.44, 0.07); knee.add(shoe);
-    knee.add(box(0.17, 0.05, 0.36, runner.mats.cap, 0, -0.5, 0.07));
-    return { hip, knee };
+    const l = limb(skin, skin, skin, 0.36, 0.34, 0.115);
+    l.joint.position.set(side * 0.16, -0.22, 0); hips.add(l.joint);
+    const sandal = box(0.17, 0.06, 0.34, runner.mats.shoes, 0, -0.37, 0.07); l.mid.add(sandal);
+    l.mid.add(box(0.17, 0.035, 0.07, runner.mats.cap, 0, -0.33, 0.10, false));
+    return { hip: l.joint, knee: l.mid };
   };
   runner.parts.armL = mkArm(-1); runner.parts.armR = mkArm(1);
   runner.parts.legL = mkLeg(-1); runner.parts.legR = mkLeg(1);
-  const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20),
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const shadowBlob = new THREE.Mesh(cachedGeo('blob', () => new THREE.CircleGeometry(0.42, 14)),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }));
   shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.02;
   runner.blob = shadowBlob; scene.add(shadowBlob);
@@ -532,6 +560,91 @@ function applyOutfit() {
   runner.mats.cap.color.setHex(o.cap);
   runner.mats.shoes.color.setHex(o.shoes);
   runner.mats.pants.color.setHex(o.pants);
+}
+function buildOfficer() {
+  // Generic original police officer: khaki shirt, navy trousers, cap, moustache, belt. No insignia.
+  const g = officer.group;
+  const skin = new THREE.MeshStandardMaterial({ color: 0xa86a3f, roughness: 0.65 });
+  const khaki = new THREE.MeshStandardMaterial({ color: 0xb8a06a, roughness: 0.75 });
+  const navy = new THREE.MeshStandardMaterial({ color: 0x1e2a4a, roughness: 0.8 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.85 });
+  const hips = new THREE.Group(); hips.position.y = 1.02; g.add(hips); officer.parts.hips = hips;
+  const torso = new THREE.Group(); torso.position.y = 0.06; hips.add(torso); officer.parts.torso = torso;
+  const chest = cyl(0.27, 0.33, 0.66, khaki, 0, 0.36, 0, 12); chest.scale.z = 0.75; torso.add(chest);
+  torso.add(cyl(0.34, 0.34, 0.11, dark, 0, 0.02, 0, 12));                       // belt
+  torso.add(box(0.13, 0.09, 0.03, MAT.barrier, 0, 0.02, 0.26, false));           // buckle
+  torso.add(box(0.07, 0.5, 0.02, navy, 0, 0.38, 0.24, false));                   // placket
+  [-1, 1].forEach((s) => torso.add(box(0.16, 0.05, 0.24, khaki, s * 0.30, 0.66, 0))); // epaulettes
+  const badge = cyl(0.055, 0.055, 0.02, MAT.barrier, -0.15, 0.52, 0.24, 10); badge.rotation.x = Math.PI / 2; torso.add(badge);
+  const headG = new THREE.Group(); headG.position.y = 0.82; torso.add(headG); officer.parts.head = headG;
+  const head = new THREE.Mesh(cachedGeo('ohead', () => new THREE.SphereGeometry(0.235, 16, 12)), skin);
+  head.position.y = 0.14; headG.add(head);
+  const capTop = cyl(0.20, 0.25, 0.17, navy, 0, 0.36, 0, 14); headG.add(capTop);
+  headG.add(box(0.34, 0.04, 0.30, navy, 0, 0.28, 0.28));                          // cap brim
+  headG.add(cyl(0.255, 0.255, 0.06, MAT.redLamp, 0, 0.29, 0, 14));                // cap band
+  const eyeB = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.3 });
+  [-1, 1].forEach((s) => {
+    const eb = new THREE.Mesh(cachedGeo('oeye', () => new THREE.SphereGeometry(0.028, 8, 6)), eyeB);
+    eb.position.set(s * 0.085, 0.17, 0.215); headG.add(eb);
+    const brow = box(0.10, 0.028, 0.02, dark, s * 0.085, 0.235, 0.22, false); brow.rotation.z = s * 0.25; headG.add(brow);
+  });
+  const mo = new THREE.Mesh(cachedGeo('mo', () => new THREE.TorusGeometry(0.085, 0.032, 6, 12, Math.PI)), dark);
+  mo.position.set(0, 0.055, 0.205); mo.rotation.z = Math.PI; mo.scale.y = 0.75; headG.add(mo); // moustache
+  const mkArm = (side) => {
+    const a = limb(khaki, skin, skin, 0.36, 0.34, 0.09);
+    a.joint.position.set(side * 0.33, 0.62, 0); torso.add(a.joint);
+    const hand = new THREE.Mesh(cachedGeo('hand', () => new THREE.SphereGeometry(0.085, 10, 8)), skin);
+    hand.position.y = -0.38; a.mid.add(hand);
+    return { sh: a.joint, el: a.mid };
+  };
+  const mkLeg = (side) => {
+    const l = limb(navy, navy, navy, 0.48, 0.46, 0.115);
+    l.joint.position.set(side * 0.16, -0.04, 0); hips.add(l.joint);
+    l.mid.add(box(0.17, 0.09, 0.36, dark, 0, -0.50, 0.07));
+    return { hip: l.joint, knee: l.mid };
+  };
+  officer.parts.armL = mkArm(-1); officer.parts.armR = mkArm(1);
+  officer.parts.legL = mkLeg(-1); officer.parts.legR = mkLeg(1);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const blob = new THREE.Mesh(cachedGeo('blob', () => new THREE.CircleGeometry(0.42, 14)),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.30, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02;
+  officer.blob = blob; scene.add(blob);
+  scene.add(g);
+}
+function poseIdle(parts, t, isOfficer) {
+  const br = Math.sin(t * 2.2) * 0.03;
+  parts.hips.position.y = (isOfficer ? 1.02 : 0.86) + br;
+  parts.torso.rotation.x = 0.03;
+  if (isOfficer) {
+    // impatient: foot tapping, one hand on hip, other pointing/wagging
+    parts.legR.hip.rotation.x = -0.12 + Math.max(0, Math.sin(t * 7)) * 0.22;
+    parts.legR.knee.rotation.x = Math.max(0, Math.sin(t * 7 + 0.6)) * 0.5;
+    parts.legL.hip.rotation.x = 0.06; parts.legL.knee.rotation.x = 0.05;
+    parts.armL.sh.rotation.z = 0.85; parts.armL.sh.rotation.x = 0.15; parts.armL.el.rotation.x = -1.9;
+    parts.armR.sh.rotation.z = -0.25; parts.armR.sh.rotation.x = -1.15 + Math.sin(t * 3.4) * 0.14; parts.armR.el.rotation.x = -0.25;
+    parts.head.rotation.y = Math.sin(t * 0.9) * 0.16;
+  } else {
+    // cheerful bounce + wave
+    parts.hips.position.y += Math.abs(Math.sin(t * 3.6)) * 0.07;
+    parts.legL.hip.rotation.x = Math.sin(t * 3.6) * 0.18; parts.legR.hip.rotation.x = -Math.sin(t * 3.6) * 0.18;
+    parts.legL.knee.rotation.x = 0.18; parts.legR.knee.rotation.x = 0.18;
+    parts.armR.sh.rotation.z = -2.5 + Math.sin(t * 7) * 0.35; parts.armR.sh.rotation.x = 0; parts.armR.el.rotation.x = -0.3;
+    parts.armL.sh.rotation.z = 0.35; parts.armL.sh.rotation.x = Math.sin(t * 3.6) * 0.3; parts.armL.el.rotation.x = -0.6;
+    parts.head.rotation.z = Math.sin(t * 1.8) * 0.08;
+  }
+}
+function poseRun(parts, phase, amp, hipsY) {
+  const s = Math.sin(phase);
+  parts.legL.hip.rotation.x = s * amp; parts.legR.hip.rotation.x = -s * amp;
+  parts.legL.knee.rotation.x = Math.max(0, -s) * amp * 1.45 + 0.12;
+  parts.legR.knee.rotation.x = Math.max(0, s) * amp * 1.45 + 0.12;
+  parts.armL.sh.rotation.x = -s * amp * 0.95; parts.armR.sh.rotation.x = s * amp * 0.95;
+  parts.armL.sh.rotation.z = 0.12; parts.armR.sh.rotation.z = -0.12;
+  parts.armL.el.rotation.x = -1.05; parts.armR.el.rotation.x = -1.05;
+  parts.hips.position.y = hipsY + Math.abs(Math.cos(phase)) * 0.1;
+  parts.torso.rotation.x = 0.17;
+  parts.head.rotation.z = 0; parts.head.rotation.y = 0;
 }
 
 /* ---------------- trains ---------------- */
@@ -574,7 +687,7 @@ function buildTrain(length, livery) {
     lamp.rotation.x = Math.PI / 2; g.add(lamp);
     const glow = glowSprite(0xfff0bd, 2.6, 0.95);
     glow.position.set(x, 1.05, -length / 2 - 0.75); g.add(glow);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.55, 15, 20, 1, true), MAT.beam);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.55, 15, 12, 1, true), MAT.beam);
     cone.rotation.x = Math.PI / 2; // apex at lamp (+z side), opening widening toward -z
     cone.position.set(x, 0.95, -length / 2 - 0.6 - 7.5);
     g.add(cone); beams.push(cone);
@@ -586,7 +699,7 @@ function buildTrain(length, livery) {
 }
 
 /* ---------------- particles + rain ---------------- */
-const P_COUNT = 700;
+const P_COUNT = 380;
 const pGeo = new THREE.BufferGeometry();
 const pPos = new Float32Array(P_COUNT * 3), pVel = new Float32Array(P_COUNT * 3), pLife = new Float32Array(P_COUNT);
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
@@ -612,7 +725,7 @@ function updateParticles(dt) {
   }
   pGeo.attributes.position.needsUpdate = true;
 }
-const R_COUNT = 1600;
+const R_COUNT = 850;
 const rGeo = new THREE.BufferGeometry();
 const rPos = new Float32Array(R_COUNT * 3);
 for (let i = 0; i < R_COUNT; i++) rPos.set([rand(-22, 22), rand(0, 26), rand(-15, 70)], i * 3);
@@ -659,35 +772,53 @@ function updateTheme(dt) {
   hemi.intensity = lerp(hemi.intensity, themeTarget.hemi, t);
   rainAmount = lerp(rainAmount, themeTarget.rain, t);
   MAT.puddle.opacity = 0.35 + rainAmount * 0.55;
-  lampGlows.forEach((gl) => { gl.material.opacity = 0.5 * themeTarget.lamp; });
+  if (Math.abs((updateTheme._lamp ?? -1) - themeTarget.lamp) > 0.02) { updateTheme._lamp = themeTarget.lamp; lampGlows.forEach((gl) => { gl.material.opacity = 0.5 * themeTarget.lamp; }); }
   MAT.beam.opacity = 0.07 + themeTarget.lamp * 0.11;
 }
 
 /* ---------------- game state ---------------- */
 const G = {
-  state: 'loading', // menu | countdown | playing | paused | gameover | districtclear | ad
+  state: 'loading', // menu | playing | caught | paused | gameover | districtclear | ad
   lane: 1, x: 0, y: 0, vy: 0, z: 0, speed: 0, baseSpeed: 11,
   sliding: 0, grounded: true, runPhase: 0, squash: 0, lean: 0,
   score: 0, coins: 0, distance: 0, district: 0, districtStart: 0,
   magnet: 0, shield: 0, double: 0, sneakers: 0, invuln: 0,
-  revived: false, shake: 0, slowmo: 0, menuAngle: 0, intro: 0,
+  revived: false, shake: 0, slowmo: 0, menuAngle: 0, intro: 0, chase: 0, catchT: 0, officerPhase: 0, buffered: null, bufferedAt: 0,
   nearMissChain: 0, hintStep: 0, runTime: 0,
 };
 let obstacles = [], coinsArr = [], powers = [], debris = [];
 let nextSpawnZ = 55, nextPowerZ = 150;
-const coinGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.09, 22);
+const coinGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.09, 16);
 
-function qualityFactor() { return save.settings.quality === 'low' ? 0.35 : save.settings.quality === 'medium' ? 0.65 : 1; }
+let renderScale = 1; // auto-scaler multiplier (drops if FPS is low)
+function qualityFactor() { const q = save.settings.quality; return q === 'low' ? 0.35 : q === 'high' ? 1 : 0.65; }
 function applyQuality() {
-  const q = save.settings.quality;
+  const q = save.settings.quality; // 'auto' starts at medium and scales down if needed
   const dpr = window.devicePixelRatio || 1;
-  renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1) : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
-  renderer.shadowMap.enabled = q !== 'low';
-  sun.castShadow = q !== 'low';
-  sun.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024);
-  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  const cap = q === 'low' ? 1 : q === 'high' ? 1.75 : 1.3;
+  renderer.setPixelRatio(Math.max(0.55, Math.min(dpr, cap) * renderScale));
+  const shadows = q !== 'low' && renderScale > 0.62;
+  if (renderer.shadowMap.enabled !== shadows) {
+    renderer.shadowMap.enabled = shadows;
+    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  }
+  sun.castShadow = shadows;
+  const sm = q === 'high' ? 1536 : 1024;
+  if (sun.shadow.mapSize.x !== sm) {
+    sun.shadow.mapSize.set(sm, sm);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
   onResize();
+}
+let fpsAcc = 0, fpsFrames = 0, fpsTimer = 0;
+function autoScale(dt) {
+  if (save.settings.quality === 'low') return;
+  fpsAcc += dt; fpsFrames++; fpsTimer += dt;
+  if (fpsTimer < 2) return;
+  const fps = fpsFrames / Math.max(0.001, fpsAcc);
+  fpsAcc = 0; fpsFrames = 0; fpsTimer = 0;
+  if (fps < 45 && renderScale > 0.55) { renderScale = Math.max(0.55, renderScale - 0.15); applyQuality(); }
+  else if (fps > 58 && renderScale < 1) { renderScale = Math.min(1, renderScale + 0.1); applyQuality(); }
 }
 
 /* ---------------- obstacle / pickup builders ---------------- */
@@ -729,7 +860,7 @@ function makeCones(lane, z) {
 }
 function makeCrates(lane, z) {
   const g = new THREE.Group();
-  const c1 = box(1.05, 1.05, 1.05, MAT.crate, -0.28, 0.53, 0); c1.rotation.y = 0.12; g.add(c1);
+  const c1 = box(1.05, 1.05, 1.05, MAT.crate, -0.28, 0.53, 0, true); c1.rotation.y = 0.12; g.add(c1);
   const c2 = box(0.85, 0.85, 0.85, MAT.crate, 0.52, 0.43, 0.25); c2.rotation.y = -0.2; g.add(c2);
   const c3 = box(0.8, 0.8, 0.8, MAT.crate, 0.05, 1.42, -0.05); c3.rotation.y = 0.3; g.add(c3);
   g.position.set(LANES[lane], 0, z);
@@ -785,10 +916,10 @@ const POWER_TYPES = [
 function spawnPower(lane, z) {
   const type = pick(POWER_TYPES);
   const g = new THREE.Group();
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14),
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10),
     new THREE.MeshStandardMaterial({ color: new THREE.Color(type.color), emissive: new THREE.Color(type.color), emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.92 }));
   orb.castShadow = true; g.add(orb);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.05, 10, 28),
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.05, 8, 18),
     new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xcc8800, emissiveIntensity: 0.7, metalness: 0.9, roughness: 0.25 }));
   g.add(ring);
   g.add(iconSprite(type.letter, type.color));
@@ -850,8 +981,8 @@ function spawnPattern(z) {
   return 34 - diff * 5;
 }
 function ensureSpawns() {
-  while (nextSpawnZ < G.z + 175) nextSpawnZ += spawnPattern(nextSpawnZ);
-  while (nextPowerZ < G.z + 175) { spawnPower(Math.floor(rand(0, 3)), nextPowerZ); nextPowerZ += rand(150, 230); }
+  while (nextSpawnZ < G.z + 155) nextSpawnZ += spawnPattern(nextSpawnZ);
+  while (nextPowerZ < G.z + 155) { spawnPower(Math.floor(rand(0, 3)), nextPowerZ); nextPowerZ += rand(150, 230); }
 }
 function cleanupEntities() {
   const behind = G.z - 26;
@@ -956,18 +1087,22 @@ function settingsHTML() {
   <div class="setting-row"><label>🔊 Sound effects</label><input type="range" id="set-sfx" min="0" max="100" value="${Math.round(s.sfx * 100)}"></div>
   <div class="setting-row"><label>🎨 Graphics quality</label>
     <select id="set-quality">
+      <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>Auto (smooth)</option>
       <option value="low" ${s.quality === 'low' ? 'selected' : ''}>Low (fastest)</option>
       <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>Medium</option>
       <option value="high" ${s.quality === 'high' ? 'selected' : ''}>High (best)</option>
     </select></div>
   <div class="setting-row"><label>📷 Camera shake</label><button class="toggle" id="set-shake">${s.shake ? 'ON' : 'OFF'}</button></div>
-  <p class="muted">Low quality turns off shadows and lowers resolution for smooth play on older phones.</p>`;
+  <p class="muted">Auto quality keeps the game smooth by lowering resolution if your phone slows down.</p>`;
 }
 function howtoHTML() {
   return `<div class="keys">
-    <span><kbd>◀</kbd> <kbd>▶</kbd> / <kbd>A</kbd> <kbd>D</kbd></span><span>Switch lane (or swipe / tap buttons)</span>
-    <span><kbd>▲</kbd> / <kbd>W</kbd> / <kbd>Space</kbd></span><span>Jump over barriers &amp; cones</span>
-    <span><kbd>▼</kbd> / <kbd>S</kbd></span><span>Slide under signs</span>
+    <span>👆 Tap</span><span>Tap anywhere to play — Chhotu Veer runs, the officer chases!</span>
+    <span>👉 Swipe ◀ ▶</span><span>Swipe left / right on the screen to switch lane</span>
+    <span>👆 Swipe ▲</span><span>Swipe up to jump over barriers &amp; cones</span>
+    <span>👇 Swipe ▼</span><span>Swipe down to slide under signs</span>
+    <span><kbd>◀</kbd><kbd>▶</kbd><kbd>▲</kbd><kbd>▼</kbd></span><span>Desktop: arrow keys / WASD / mouse drag also work</span>
+    <span>👮</span><span>Crash and the officer will catch Veer — revive to escape!</span>
     <span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause</span>
     <span>🪙</span><span>Collect coins — magnet pulls them in</span>
     <span>🛡 ⚡ 🧲 👟</span><span>Shield, 2× score, magnet &amp; super sneakers</span>
@@ -1015,8 +1150,9 @@ function resetRun() {
     score: 0, coins: 0, distance: 0, district: 0, districtStart: 0,
     magnet: 0, shield: 0, double: 0, sneakers: 0, invuln: 0, revived: false,
     shake: 0, slowmo: 0, nearMissChain: 0, hintStep: 0, runTime: 0, intro: 0,
-    bankedCoins: 0, bankedDistance: 0,
+    bankedCoins: 0, bankedDistance: 0, chase: 0, catchT: 0, buffered: null,
   });
+  runner.group.rotation.set(0, 0, 0);
   segments.forEach((s, i) => { s.position.z = i * SEG_LEN; });
   nextSpawnZ = 58; nextPowerZ = 165;
   spawnCoins(1, 26, 6, 0.85, false);
@@ -1028,25 +1164,19 @@ function startRun() {
   AudioSys.init(); AudioSys.click();
   hide('menu'); hide('gameover'); hide('district-clear'); hide('pause'); hide('panel-wrap');
   resetRun();
-  show('hud'); show('touch');
-  G.state = 'countdown';
+  show('hud');
+  // Tap-to-play: Veer sprints immediately, officer chases then falls behind.
+  G.state = 'playing'; G.chase = 2.6; G.intro = 0; G.turnT = 0.38;
+  officer.group.position.set(0.45, 0, G.z - 2.3); officer.group.rotation.set(0, Math.PI - 0.22, 0);
+  officer.group.visible = true; officer.blob.visible = true;
   save.stats.runs++; persist();
-  let n = 3;
-  const cd = $('countdown'); cd.classList.remove('hidden'); cd.textContent = n;
-  AudioSys.tone(440, 0.15, 'triangle', 0.2);
-  const iv = setInterval(() => {
-    n--;
-    if (n > 0) { cd.textContent = n; AudioSys.tone(440, 0.15, 'triangle', 0.2); }
-    else if (n === 0) { cd.textContent = 'GO!'; AudioSys.tone(880, 0.3, 'triangle', 0.25); }
-    else {
-      clearInterval(iv); cd.classList.add('hidden');
-      if (G.state === 'countdown') { G.state = 'playing'; Poki.gameplayStart(); showHint(); }
-    }
-  }, 620);
+  Poki.gameplayStart(); showHint();
+  camera.position.set(0, 4.4, G.z - 9.7);
+  banner('🏃 Bhaago, Veer!', 1100);
 }
 function showHint() {
   if (save.tutorialDone) return;
-  const hints = ['◀ ▶  Swipe or arrow keys to switch lane', '▲  Jump the barriers!', '▼  Slide under the signs!'];
+  const hints = ['👉 Swipe left / right to switch lane', '👆 Swipe up to jump!', '👇 Swipe down to slide!'];
   const h = $('hint');
   h.textContent = hints[Math.min(G.hintStep, hints.length - 1)];
   h.classList.remove('hidden');
@@ -1056,7 +1186,7 @@ function banner(text, ms) {
   setTimeout(() => b.classList.add('hidden'), ms || 1800);
 }
 function pauseGame() {
-  if (G.state !== 'playing' && G.state !== 'countdown') return;
+  if (G.state !== 'playing') return;
   G.state = 'paused'; Poki.gameplayStop();
   $('pause-stats').innerHTML = `Score <b>${Math.floor(G.score).toLocaleString()}</b> · 🪙 <b>${G.coins}</b> · 📏 <b>${Math.floor(G.distance)}m</b>`;
   show('pause'); AudioSys.click();
@@ -1067,7 +1197,7 @@ function resumeGame() {
 }
 function toMenu() {
   G.state = 'menu'; Poki.gameplayStop();
-  hide('hud'); hide('touch'); hide('pause'); hide('gameover'); hide('district-clear'); hide('panel-wrap'); hide('hint');
+  hide('hud'); hide('pause'); hide('gameover'); hide('district-clear'); hide('panel-wrap'); hide('hint');
   clearEntities(); resetRun(); G.state = 'menu';
   show('menu'); refreshMenu(); AudioSys.click();
 }
@@ -1090,7 +1220,7 @@ function endRun() {
   $('btn-revive-coins').disabled = save.bank < 50 || G.revived;
   $('btn-revive-ad').disabled = G.revived;
   $('btn-revive-ad').textContent = G.revived ? '📺 Revive used' : '📺 Revive — Watch Ad';
-  hide('touch'); show('gameover');
+  show('gameover');
 }
 function districtClear() {
   G.state = 'districtclear'; Poki.gameplayStop();
@@ -1103,11 +1233,13 @@ function districtClear() {
     `You cleared <b>${d.name}</b>!<br>🎁 Reward <b>🪙 ${reward}</b><br>` +
     `Score <b>${Math.floor(G.score).toLocaleString()}</b> · 📏 <b>${Math.floor(G.distance)}m</b><br>` +
     `Next: <b>${next.name}</b>${next.rain > 0.5 ? ' 🌧' : ''}`;
-  hide('touch'); show('district-clear');
+  officer.group.visible = false; officer.blob.visible = false; show('district-clear');
   burst(G.x, 2.2, G.z + 2, 90, 0xfbbf24, 3.4, 5);
 }
 function revive() {
-  hide('gameover'); show('touch');
+  hide('gameover');
+  officer.group.visible = false; officer.blob.visible = false; // Veer escapes!
+  runner.group.rotation.set(0, 0, 0);
   G.revived = true; G.state = 'playing'; G.invuln = 3; G.speed = Math.max(10, G.speed * 0.7);
   // clear danger right ahead so the revive is fair
   obstacles.forEach((o) => { if (o.z0 > G.z - 2 && o.z0 < G.z + 26 && o.type !== 'ramp') { scene.remove(o.group); o.z1 = -999; o.passed = true; } });
@@ -1126,31 +1258,39 @@ function crash() {
     return;
   }
   G.shake = 1.1;
-  burst(G.x, 1.1, G.z, 80, 0xff8866, 3.6, 4.5);
+  burst(G.x, 1.1, G.z, 60, 0xff8866, 3.6, 4.5);
   const f = $('flash'); f.style.opacity = 0.55;
   setTimeout(() => { f.style.opacity = 0; }, 90);
   AudioSys.crash();
   if (navigator.vibrate) navigator.vibrate(160);
-  endRun();
+  // Officer rushes in and catches Veer, then the game-over panel appears.
+  G.state = 'caught'; G.catchT = 0; Poki.gameplayStop();
+  officer.group.visible = true; officer.blob.visible = true;
+  officer.group.position.set(G.x + 0.4, 0, G.z - 4.2);
+  officer.group.rotation.set(0, 0, 0);
 }
 
-/* ---------------- input ---------------- */
+/* ---------------- input: screen swipe only (+ keyboard/mouse on desktop) ---------------- */
+function queueAction(fn) { G.buffered = fn; G.bufferedAt = performance.now(); }
 function moveLane(dir) {
   if (G.state !== 'playing') return;
   const nl = clamp(G.lane + dir, 0, 2);
   if (nl !== G.lane) { G.lane = nl; AudioSys.lane(); if (G.hintStep === 0) { G.hintStep = 1; showHint(); } }
 }
-function jump() {
-  if (G.state !== 'playing' || !G.grounded) return;
+function doJump() {
   G.vy = G.sneakers > 0 ? 12.6 : 9.6;
   G.grounded = false; G.sliding = 0;
   save.stats.jumps++; AudioSys.jump();
-  burst(G.x, G.y + 0.1, G.z, 10, 0xcfd8e3, 1.1, 1.2);
+  burst(G.x, G.y + 0.1, G.z, 8, 0xcfd8e3, 1.1, 1.2);
   if (G.hintStep === 1) { G.hintStep = 2; showHint(); }
+}
+function jump() {
+  if (G.state !== 'playing') return;
+  if (G.grounded) doJump(); else queueAction(doJump); // buffered: fires on landing
 }
 function slide() {
   if (G.state !== 'playing') return;
-  if (!G.grounded) G.vy = Math.min(G.vy, -15);
+  if (!G.grounded) G.vy = Math.min(G.vy, -16);
   if (G.sliding <= 0) { save.stats.slides++; AudioSys.slide(); }
   G.sliding = 0.78;
   if (G.hintStep >= 2 && !save.tutorialDone) { save.tutorialDone = true; persist(); hide('hint'); }
@@ -1166,29 +1306,41 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'p' || k === 'escape') { if (G.state === 'paused') resumeGame(); else pauseGame(); }
   else if (k === 'enter' && G.state === 'menu') startRun();
 });
-let pointerStart = null;
-canvas.addEventListener('pointerdown', (e) => { pointerStart = { x: e.clientX, y: e.clientY, t: performance.now() }; AudioSys.init(); });
-canvas.addEventListener('pointerup', (e) => {
-  if (!pointerStart) return;
-  const dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y;
-  pointerStart = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+// Swipe anywhere on the screen; triggers the moment the threshold is crossed,
+// and re-arms so one long drag can chain multiple moves. No on-screen buttons.
+let swipeStart = null;
+document.addEventListener('pointerdown', (e) => {
+  AudioSys.init();
+  if (e.target.closest('button, .panel, select, input')) { swipeStart = null; return; }
+  swipeStart = { x: e.clientX, y: e.clientY };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!swipeStart || G.state !== 'playing') return;
+  const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
   if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
   else if (dy < 0) jump(); else slide();
+  swipeStart = { x: e.clientX, y: e.clientY };
 });
-[['t-left', () => moveLane(-1)], ['t-right', () => moveLane(1)], ['t-jump', jump], ['t-slide', slide]].forEach(([id, fn]) => {
-  $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); AudioSys.init(); fn(); });
+document.addEventListener('pointerup', () => { swipeStart = null; });
+document.addEventListener('pointercancel', () => { swipeStart = null; });
+// Tap anywhere on the menu (except buttons) to play.
+$('menu').addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  if (G.state === 'menu') startRun();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'playing') pauseGame(); });
 
 /* ---------------- HUD ---------------- */
+let hudCache = {};
+function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function updateHUD() {
-  $('hud-score').textContent = Math.floor(G.score).toLocaleString();
-  $('hud-mult').textContent = 'x' + (G.double > 0 ? 2 : 1) + (G.nearMissChain > 1 ? '  🔥 near-miss x' + G.nearMissChain : '');
-  $('hud-coins').textContent = G.coins;
-  $('hud-distance').textContent = Math.floor(G.distance);
+  setText('hud-score', Math.floor(G.score).toLocaleString());
+  setText('hud-mult', 'x' + (G.double > 0 ? 2 : 1) + (G.nearMissChain > 1 ? '  🔥 near-miss x' + G.nearMissChain : ''));
+  setText('hud-coins', String(G.coins));
+  setText('hud-distance', String(Math.floor(G.distance)));
   const d = DISTRICTS[G.district % DISTRICTS.length];
-  $('hud-district').textContent = 'District ' + (G.district + 1) + ' · ' + d.name;
+  setText('hud-district', 'District ' + (G.district + 1) + ' · ' + d.name);
   $('district-fill').style.width = clamp(((G.distance - G.districtStart) / d.goal) * 100, 0, 100) + '%';
   const chips = [];
   if (G.magnet > 0) chips.push('🧲 ' + Math.ceil(G.magnet) + 's');
@@ -1196,7 +1348,8 @@ function updateHUD() {
   if (G.double > 0) chips.push('⚡ 2× ' + Math.ceil(G.double) + 's');
   if (G.sneakers > 0) chips.push('👟 ' + Math.ceil(G.sneakers) + 's');
   if (G.invuln > 0) chips.push('✨ ' + Math.ceil(G.invuln) + 's');
-  $('power-timers').innerHTML = chips.map((c) => `<div class="power-chip">${c}</div>`).join('');
+  const chipsHtml = chips.map((c) => `<div class="power-chip">${c}</div>`).join('');
+  if (hudCache.chips !== chipsHtml) { hudCache.chips = chipsHtml; $('power-timers').innerHTML = chipsHtml; }
 }
 
 /* ---------------- per-frame update ---------------- */
@@ -1220,7 +1373,9 @@ function update(dtRaw) {
   updateParticles(dtRaw);
   updateRain(dtRaw, G.z);
   const t = performance.now() / 1000;
-  signalMats.forEach((m, i) => { m.emissiveIntensity = (Math.floor(t * 1.4) + i) % 2 ? 2.0 : 0.25; });
+  const sigPhase = Math.floor(t * 1.4);
+  if (sigPhase !== update._sig) { update._sig = sigPhase; signalMats.forEach((m, i) => { m.emissiveIntensity = (sigPhase + i) % 2 ? 2.0 : 0.25; }); }
+  autoScale(dtRaw);
 
   if (G.state === 'playing') {
     G.runTime += dt;
@@ -1228,13 +1383,17 @@ function update(dtRaw) {
     const dz = G.speed * dt;
     G.z += dz; G.distance += dz;
     G.score += dz * 2.2 * (G.double > 0 ? 2 : 1);
-    ['magnet', 'shield', 'double', 'sneakers', 'invuln'].forEach((k) => { if (G[k] > 0 && k !== 'shield') G[k] -= dt; });
+    if (G.magnet > 0) G.magnet -= dt; if (G.double > 0) G.double -= dt;
+    if (G.sneakers > 0) G.sneakers -= dt; if (G.invuln > 0) G.invuln -= dt;
     if (G.sliding > 0) G.sliding -= dt;
     // lane + vertical physics
     const targetX = LANES[G.lane];
     const prevX = G.x;
-    G.x = lerp(G.x, targetX, clamp(dt * 11, 0, 1));
+    const step = 17 * dt; // snappy ~0.14s lane switch, frame-rate independent
+    G.x += clamp(targetX - G.x, -step, step);
     G.lean = clamp((G.x - prevX) * -2.4, -0.55, 0.55);
+    if (G.buffered && performance.now() - G.bufferedAt < 180 && G.grounded) { const fn = G.buffered; G.buffered = null; fn(); }
+    else if (G.buffered && performance.now() - G.bufferedAt >= 180) G.buffered = null;
     const ground = groundHeightAt();
     if (!G.grounded || G.y > ground + 0.02) {
       G.vy -= 26 * dt; G.y += G.vy * dt;
@@ -1248,7 +1407,8 @@ function update(dtRaw) {
     // district goal
     const d = DISTRICTS[G.district % DISTRICTS.length];
     if (G.distance - G.districtStart >= d.goal) districtClear();
-    ensureSpawns(); cleanupEntities();
+    ensureSpawns();
+    G._clean = (G._clean || 0) - dt; if (G._clean <= 0) { G._clean = 0.5; cleanupEntities(); }
     // obstacles: move oncoming, warn, collide, near-miss
     for (const o of obstacles) {
       if (o.type === 'oncoming') {
@@ -1292,7 +1452,7 @@ function update(dtRaw) {
     }
     // coins
     for (const c of coinsArr) {
-      if (c.taken) continue;
+      if (c.taken || c.mesh.position.z > G.z + 55 || c.mesh.position.z < G.z - 8) continue;
       c.mesh.rotation.y += dt * 5;
       const dx = G.x - c.mesh.position.x, dy = (G.y + 0.95) - c.mesh.position.y, dzz = G.z - c.mesh.position.z;
       const dist2 = dx * dx + dy * dy + dzz * dzz;
@@ -1308,7 +1468,7 @@ function update(dtRaw) {
     }
     // power-ups
     for (const p of powers) {
-      if (p.taken) continue;
+      if (p.taken || p.z > G.z + 55 || p.z < G.z - 8) continue;
       p.group.rotation.y += dt * 2.6;
       p.ring.rotation.x += dt * 3.4;
       p.group.position.y = 1.15 + Math.sin(t * 3 + p.z) * 0.16;
@@ -1325,12 +1485,12 @@ function update(dtRaw) {
       }
     }
     dustTimer -= dt;
-    if (G.grounded && dustTimer <= 0) { dustTimer = 0.09; burst(G.x, G.y + 0.06, G.z - 0.3, 2, 0xb8c4d4, 0.5, 0.7); }
+    if (G.grounded && dustTimer <= 0) { dustTimer = 0.14; burst(G.x, G.y + 0.06, G.z - 0.3, 2, 0xb8c4d4, 0.5, 0.7); }
     hudTimer -= dtRaw;
-    if (hudTimer <= 0) { hudTimer = 0.08; updateHUD(); }
+    if (hudTimer <= 0) { hudTimer = 0.12; updateHUD(); }
   }
   // debris physics
-  debris = debris.filter((d) => {
+  if (debris.length) debris = debris.filter((d) => {
     d.life -= dtRaw; d.vy -= 13 * dtRaw;
     d.mesh.position.x += d.vx * dtRaw; d.mesh.position.y += d.vy * dtRaw; d.mesh.position.z += d.vz * dtRaw;
     d.mesh.rotation.x += d.rot * dtRaw; d.mesh.rotation.y += d.rot * 0.7 * dtRaw;
@@ -1344,19 +1504,55 @@ function update(dtRaw) {
   sun.position.set(G.x - 18, 30, G.z - 12);
   sun.target.position.set(G.x, 0, G.z + 18);
   // headlight spotlights -> nearest train fronts ahead
-  const fronts = obstacles
-    .filter((o) => (o.type === 'oncoming' || o.type === 'train') && o.z0 > G.z - 6 && o.z0 < G.z + 85)
-    .sort((a, b) => a.z0 - b.z0).slice(0, 2);
-  headSpots.forEach((spot, i) => {
-    const o = fronts[i];
-    if (!o) { spot.intensity = 0; return; }
-    spot.position.set(LANES[o.lane], 1.15, o.z0 - 0.6);
-    spot.target.position.set(LANES[o.lane], 0.3, o.z0 - 34);
+  let nearest = null;
+  for (const o of obstacles) {
+    if ((o.type === 'oncoming' || o.type === 'train') && o.z0 > G.z - 6 && o.z0 < G.z + 85 && (!nearest || o.z0 < nearest.z0)) nearest = o;
+  }
+  const spot = headSpots[0];
+  if (!nearest) spot.intensity = 0;
+  else {
+    spot.position.set(LANES[nearest.lane], 1.15, nearest.z0 - 0.6);
+    spot.target.position.set(LANES[nearest.lane], 0.3, nearest.z0 - 34);
     spot.intensity = 260 + themeTarget.lamp * 320;
-  });
+  }
+  if (G.state === 'caught') {
+    G.catchT += dtRaw;
+    G.speed = Math.max(0, G.speed - 26 * dtRaw);
+    G.z += G.speed * dtRaw;
+    const op = officer.group.position;
+    const tx = G.x + 0.62, tz = G.z - 0.55;
+    op.x = lerp(op.x, tx, clamp(dtRaw * 7, 0, 1));
+    op.z = lerp(op.z, tz, clamp(dtRaw * 7, 0, 1));
+    officer.group.rotation.y = lerp(officer.group.rotation.y, -0.35, clamp(dtRaw * 6, 0, 1));
+    G.officerPhase += dtRaw * 13;
+    if (G.catchT < 0.55) poseRun(officer.parts, G.officerPhase, 1.0, 1.02);
+    else {
+      // grab: arm reaches onto Veer's shoulder, Veer stumbles
+      poseRun(officer.parts, G.officerPhase, 0.25, 1.02);
+      officer.parts.armR.sh.rotation.x = -1.25; officer.parts.armR.el.rotation.x = -0.35;
+      officer.parts.armL.sh.rotation.x = -0.9;
+      if (!G._caughtBanner) { G._caughtBanner = true; banner('👮 Pakda Gaya!', 1000); AudioSys.tone(392, 0.25, 'square', 0.16, 262); }
+    }
+    officer.blob.position.set(op.x, 0.03, op.z);
+    if (G.catchT >= 1.2) { G._caughtBanner = false; endRun(); }
+  }
+  if (G.state === 'playing' && G.chase > 0) {
+    G.chase -= dtRaw;
+    const k = clamp(1 - G.chase / 2.6, 0, 1);          // 0 -> 1 over the chase
+    const back = 2.3 + k * k * 9;                      // officer falls behind
+    const op = officer.group.position;
+    op.x = lerp(op.x, G.x + 0.35, clamp(dtRaw * 4, 0, 1));
+    op.z = G.z - back; op.y = 0;
+    officer.group.rotation.y = lerp(officer.group.rotation.y, 0, clamp(dtRaw * 8, 0, 1));
+    G.officerPhase += dtRaw * (13 - k * 3);
+    poseRun(officer.parts, G.officerPhase, 1.05, 1.02);
+    officer.blob.position.set(op.x, 0.03, op.z);
+    if (G.chase <= 0) { officer.group.visible = false; officer.blob.visible = false; }
+  }
   animateRunner(dtRaw, t);
   updateCamera(dtRaw, t);
-  $('speed-lines').style.opacity = G.state === 'playing' ? clamp((G.speed - 17) / 16, 0, 0.85) : 0;
+  const sl = G.state === 'playing' ? Math.round(clamp((G.speed - 17) / 16, 0, 0.85) * 20) / 20 : 0;
+  if (update._sl !== sl) { update._sl = sl; $('speed-lines').style.opacity = sl; }
 }
 function animateRunner(dt, t) {
   const p = runner.parts;
@@ -1370,21 +1566,37 @@ function animateRunner(dt, t) {
   runner.group.scale.set(2 - sq > 1.18 ? 1.18 : 1 + (1 - sq) * 0.6, sq, 1);
   const sliding = G.sliding > 0 && G.grounded;
   if (G.state === 'menu') {
-    G.runPhase += dt * 9;
-    const s = Math.sin(G.runPhase);
-    p.legL.hip.rotation.x = s * 0.85; p.legR.hip.rotation.x = -s * 0.85;
-    p.legL.knee.rotation.x = Math.max(0, -s) * 1.25; p.legR.knee.rotation.x = Math.max(0, s) * 1.25;
-    p.armL.sh.rotation.x = -s * 0.8; p.armR.sh.rotation.x = s * 0.8;
-    p.armL.el.rotation.x = -0.9; p.armR.el.rotation.x = -0.9;
-    p.hips.position.y = 0.98 + Math.abs(Math.cos(G.runPhase)) * 0.09;
-    p.torso.rotation.x = 0.14;
-    runner.group.rotation.y = 0.5;
+    // Tap-to-play scene: Veer + officer standing side by side, facing the camera.
+    runner.group.position.set(-0.85, 0, G.z + 0.6);
+    runner.group.rotation.set(0, Math.PI + 0.18, 0);
+    runner.blob.position.set(-0.85, 0.03, G.z + 0.6);
+    poseIdle(p, t, false);
+    officer.group.visible = true; officer.blob.visible = true;
+    officer.group.position.set(0.95, 0, G.z + 0.35);
+    officer.group.rotation.set(0, Math.PI - 0.22, 0);
+    officer.blob.position.set(0.95, 0.03, G.z + 0.35);
+    poseIdle(officer.parts, t, true);
     return;
   }
-  runner.group.rotation.y = G.lean * 0.7;
+  if (G.state === 'caught' || G.state === 'gameover') {
+    // Veer stumbles and stops, looking back at the officer holding his shoulder.
+    runner.group.rotation.y = lerp(runner.group.rotation.y, 0.55, clamp(dt * 6, 0, 1));
+    runner.group.rotation.x = lerp(runner.group.rotation.x, 0.28, clamp(dt * 8, 0, 1));
+    p.hips.position.y = 0.80;
+    p.torso.rotation.x = 0.42;
+    p.armL.sh.rotation.x = -2.2; p.armR.sh.rotation.x = -0.6;
+    p.armL.el.rotation.x = -0.5; p.armR.el.rotation.x = -1.2;
+    p.legL.hip.rotation.x = 0.5; p.legR.hip.rotation.x = -0.35;
+    p.legL.knee.rotation.x = 0.7; p.legR.knee.rotation.x = 0.25;
+    p.head.rotation.y = 0.7;
+    return;
+  }
+  runner.group.rotation.x = 0;
+  if (G.turnT > 0) G.turnT -= dt;
+  runner.group.rotation.y = G.lean * 0.7 + (G.turnT > 0 ? Math.PI * (G.turnT / 0.38) : 0);
   runner.group.rotation.z = G.lean;
   if (sliding) {
-    p.hips.position.y = 0.42;
+    p.hips.position.y = 0.38;
     p.torso.rotation.x = -0.95;
     p.legL.hip.rotation.x = 1.35; p.legR.hip.rotation.x = 1.15;
     p.legL.knee.rotation.x = 0.15; p.legR.knee.rotation.x = 0.35;
@@ -1392,7 +1604,7 @@ function animateRunner(dt, t) {
     p.armL.el.rotation.x = -0.3; p.armR.el.rotation.x = -0.3;
     if (Math.random() < 0.5) burst(G.x, G.y + 0.12, G.z - 0.4, 2, 0xffcc88, 1.4, 1.2);
   } else if (!G.grounded) {
-    p.hips.position.y = 0.98;
+    p.hips.position.y = 0.86;
     p.torso.rotation.x = G.vy > 0 ? -0.08 : 0.22;
     p.legL.hip.rotation.x = -0.85; p.legL.knee.rotation.x = 1.5;
     p.legR.hip.rotation.x = 0.55; p.legR.knee.rotation.x = 0.5;
@@ -1400,15 +1612,11 @@ function animateRunner(dt, t) {
     p.armL.el.rotation.x = -0.4; p.armR.el.rotation.x = -1.1;
   } else {
     G.runPhase += dt * (7 + G.speed * 0.62);
-    const s = Math.sin(G.runPhase);
-    p.legL.hip.rotation.x = s * 1.0; p.legR.hip.rotation.x = -s * 1.0;
-    p.legL.knee.rotation.x = Math.max(0, -s) * 1.5 + 0.12; p.legR.knee.rotation.x = Math.max(0, s) * 1.5 + 0.12;
-    p.armL.sh.rotation.x = -s * 0.95; p.armR.sh.rotation.x = s * 0.95;
-    p.armL.el.rotation.x = -1.05; p.armR.el.rotation.x = -1.05;
-    p.hips.position.y = 0.98 + Math.abs(Math.cos(G.runPhase)) * 0.1;
+    poseRun(p, G.runPhase, 1.0, 0.86);
     p.torso.rotation.x = 0.17 + G.speed * 0.004;
     p.head.rotation.y = G.lean * -0.8;
   }
+  if (G.state === 'playing') p.head.rotation.y = G.lean * -0.8;
   runner.group.visible = !(G.invuln > 0 && Math.floor(t * 14) % 2 === 0);
 }
 function updateCamera(dt, t) {
@@ -1416,18 +1624,10 @@ function updateCamera(dt, t) {
   const shakeAmp = save.settings.shake ? Math.max(0, G.shake) * 0.32 : 0;
   const sx = rand(-shakeAmp, shakeAmp), sy = rand(-shakeAmp, shakeAmp);
   if (G.state === 'menu') {
-    G.menuAngle += dt * 0.32;
-    const r = 7.6;
-    camera.position.set(Math.sin(G.menuAngle) * r, 2.7 + Math.sin(t * 0.6) * 0.35, G.z + Math.cos(G.menuAngle) * r * 0.72 - 2.5);
-    camera.lookAt(0, 1.25, G.z + 1.5);
+    // Front view of Veer + officer standing on the track.
+    camera.position.set(Math.sin(t * 0.35) * 0.7, 2.15 + Math.sin(t * 0.6) * 0.12, G.z - 6.4);
+    camera.lookAt(0.05, 1.15, G.z + 0.6);
     camera.fov = lerp(camera.fov, 55, dt * 3);
-  } else if (G.state === 'countdown') {
-    G.intro += dt;
-    const k = clamp(G.intro / 1.9, 0, 1);
-    const ease = 1 - Math.pow(1 - k, 3);
-    camera.position.set(lerp(6.5, G.x * 0.55, ease), lerp(1.4, 4.7, ease), G.z + lerp(7.5, -9.6, ease));
-    camera.lookAt(G.x * 0.7, 1.5, G.z + 9);
-    camera.fov = lerp(camera.fov, 62, dt * 3);
   } else {
     const targetFov = 62 + clamp((G.speed - 12) * 0.85, 0, 13);
     camera.fov = lerp(camera.fov, targetFov, dt * 2.4);
@@ -1442,7 +1642,6 @@ function updateCamera(dt, t) {
 /* ---------------- buttons ---------------- */
 function wireButtons() {
   const click = (id, fn) => $(id).addEventListener('click', () => { AudioSys.init(); fn(); });
-  click('btn-play', startRun);
   click('btn-missions', () => { openPanel('🎯 Missions', missionsHTML(), 'menu'); wirePanel(); AudioSys.click(); });
   click('btn-shop', () => { openPanel('👕 Shop', shopHTML(), 'menu'); wirePanel(); AudioSys.click(); });
   click('btn-howto', () => { openPanel('❓ How to Play', howtoHTML(), 'menu'); AudioSys.click(); });
@@ -1463,7 +1662,7 @@ function wireButtons() {
   click('btn-quit-go', toMenu);
   click('btn-quit-dc', toMenu);
   click('btn-next-district', () => {
-    hide('district-clear'); show('touch');
+    hide('district-clear');
     G.district++; G.districtStart = G.distance;
     applyDistrictTheme(G.district);
     const d = DISTRICTS[G.district % DISTRICTS.length];
@@ -1510,7 +1709,7 @@ async function boot() {
   const steps = [
     ['Painting trains & city…', () => { buildTextures(); buildMaterials(); }],
     ['Laying tracks…', () => { for (let i = 0; i < SEG_COUNT; i++) segments.push(buildSegment(i)); }],
-    ['Warming up the runner…', () => { buildRunner(); }],
+    ['Warming up Chhotu Veer…', () => { buildRunner(); buildOfficer(); }],
     ['Tuning lights…', () => { applyDistrictTheme(0); applyQuality(); onResize(); wireButtons(); resetRun(); }],
   ];
   for (let i = 0; i < steps.length; i++) {
