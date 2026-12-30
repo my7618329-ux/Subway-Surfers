@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Neon Metro Runner</title>
+<meta name="description" content="Neon Metro Runner — an original 3D endless runner. Dodge trains, grab coins, complete missions.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="speed-lines"></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<!-- Loading -->
+<div id="loading" class="screen active">
+  <div class="load-box">
+    <div class="load-logo">NEON<span>METRO</span>RUNNER</div>
+    <div class="load-bar"><div id="load-fill"></div></div>
+    <div id="load-text">Loading city…</div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <div id="hud-score">0</div>
+    <div id="hud-mult">x1</div>
+    <div id="hud-district">District 1 · Dawn Depot</div>
+    <div id="district-bar"><div id="district-fill"></div></div>
+  </div>
+  <div id="hud-right">
+    <div class="hud-pill">🪙 <span id="hud-coins">0</span></div>
+    <div class="hud-pill">📏 <span id="hud-distance">0</span>m</div>
+    <button id="btn-pause" class="icon-btn" aria-label="Pause">⏸</button>
+  </div>
+  <div id="power-timers"></div>
+  <div id="hint" class="hidden"></div>
+  <div id="banner" class="hidden"></div>
+</div>
+
+<!-- Touch controls -->
+<div id="touch" class="hidden">
+  <div class="touch-side">
+    <button id="t-left" aria-label="Move left">◀</button>
+    <button id="t-right" aria-label="Move right">▶</button>
+  </div>
+  <div class="touch-side">
+    <button id="t-slide" aria-label="Slide">▼</button>
+    <button id="t-jump" aria-label="Jump">▲</button>
+  </div>
+</div>
+
+<!-- Countdown -->
+<div id="countdown" class="hidden">3</div>
+
+<!-- Main menu -->
+<div id="menu" class="screen hidden">
+  <div class="menu-top">
+    <div class="pill">🪙 <span id="menu-coins">0</span></div>
+    <div class="pill">🏆 Best <span id="menu-best">0</span></div>
+    <button id="btn-daily" class="pill btn-pill">🎁 Daily Reward</button>
+  </div>
+  <h1 class="title">NEON<span>METRO</span><em>RUNNER</em></h1>
+  <p class="tagline">Outrun the trains. Chase the city lights.</p>
+  <button id="btn-play" class="big-btn">▶&nbsp; PLAY</button>
+  <div class="menu-row">
+    <button id="btn-missions" class="menu-btn">🎯 Missions</button>
+    <button id="btn-shop" class="menu-btn">👕 Shop</button>
+    <button id="btn-howto" class="menu-btn">❓ How to Play</button>
+    <button id="btn-settings" class="menu-btn">⚙️ Settings</button>
+  </div>
+  <div id="menu-achievements"></div>
+</div>
+
+<!-- Panel template container -->
+<div id="panel-wrap" class="screen hidden">
+  <div class="panel">
+    <div class="panel-head"><h2 id="panel-title">Panel</h2><button id="panel-close" class="icon-btn">✕</button></div>
+    <div id="panel-body"></div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen hidden">
+  <div class="panel small">
+    <h2>⏸ Paused</h2>
+    <div id="pause-stats" class="stats"></div>
+    <button id="btn-resume" class="big-btn">▶ Resume</button>
+    <button id="btn-restart-pause" class="menu-btn wide">↻ Restart</button>
+    <button id="btn-settings-pause" class="menu-btn wide">⚙️ Settings</button>
+    <button id="btn-quit-pause" class="menu-btn wide">🏠 Main Menu</button>
+  </div>
+</div>
+
+<!-- Game over -->
+<div id="gameover" class="screen hidden">
+  <div class="panel small">
+    <h2 class="danger">💥 Wiped Out!</h2>
+    <div id="go-stats" class="stats"></div>
+    <div id="go-newbest" class="newbest hidden">★ NEW BEST SCORE! ★</div>
+    <button id="btn-revive-ad" class="big-btn gold">📺 Revive — Watch Ad</button>
+    <button id="btn-revive-coins" class="menu-btn wide">🪙 Revive for 50 coins</button>
+    <button id="btn-restart" class="big-btn">↻ Run Again</button>
+    <button id="btn-quit-go" class="menu-btn wide">🏠 Main Menu</button>
+  </div>
+</div>
+
+<!-- District clear -->
+<div id="district-clear" class="screen hidden">
+  <div class="panel small">
+    <h2 class="gold-text">🏁 District Clear!</h2>
+    <div id="dc-stats" class="stats"></div>
+    <button id="btn-next-district" class="big-btn">▶ Next District</button>
+    <button id="btn-quit-dc" class="menu-btn wide">🏠 Main Menu</button>
+  </div>
+</div>
+
+<!-- Simulated rewarded ad (only when no Poki SDK) -->
+<div id="ad-modal" class="screen hidden">
+  <div class="panel small">
+    <h2>📺 Rewarded Ad</h2>
+    <p class="muted">Simulated in-game ad (real ads run through Poki SDK when published).</p>
+    <div class="ad-count" id="ad-count">3</div>
+    <div class="load-bar"><div id="ad-fill"></div></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
